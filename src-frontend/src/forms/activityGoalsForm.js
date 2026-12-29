@@ -26,7 +26,11 @@ function apiGoal(goal) {
     const result = {...goal};
     for (const key of goalAmounts) {
         const value = goal[key];
-        if (value === '' || value === null || value === undefined) continue;
+        if (value === '') {
+            result[key] = null;
+            continue;
+        }
+        if (value === null || value === undefined) continue;
         result[key] = goal.metric === 'km' ? milesToKm(value) : Number(value).toFixed(2);
     }
     return result;
