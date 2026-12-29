@@ -177,7 +177,7 @@ function WorkoutsBox({workouts, user, setLinkStrava}) {
                                     {(workout.sport_type !== "Steps") && <div className="text-sm text-gray-600 dark:text-gray-400">{Math.round(workout.kcal).toLocaleString()}<span className="text-sm"> kcal < /span></div>}
                                 </div>
                                 {/* Desktop view (normal) */}
-                                <div className="hidden md:block">{(workout.sport_type === "Steps") ? workout.steps?.toLocaleString() : workout.duration.substring(0, 5)} <span className="font-semibold text-base">{getWorkoutType(workout.sport_type).label_short}</span> {(workout.distance && workout.sport_type !== "Steps") ? (<span className="hidden sm:inline">({formatMiles(workout.distance)} mi)</span>) : (null)}</div>
+                                <div className="hidden md:block">{(workout.sport_type === "Steps") ? workout.steps?.toLocaleString() : workout.duration.substring(0, 5)} <span className="font-semibold text-base">{getWorkoutType(workout.sport_type).label_short}</span> {(workout.distance && workout.sport_type !== "Steps") ? (<span className="hidden sm:inline">({workout.sport_type === "Swim" ? `${Number((Number(workout.distance) * 1000).toFixed(2)).toLocaleString()} m` : `${formatMiles(workout.distance)} mi`})</span>) : (null)}</div>
                             </td>
                             <td className="py-2 px-4 hidden md:table-cell">
                                 {(workout.kcal) ? (

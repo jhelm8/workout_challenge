@@ -39,6 +39,7 @@ class Competition(models.Model):
     end_date = models.DateField(null=False)
     has_teams = models.BooleanField(default=False)
     organizer_assigns_teams = models.BooleanField(default=False)
+    weekly_goals_enabled = models.BooleanField(default=False)
 
     join_code = models.CharField(
         blank=False,
@@ -130,10 +131,34 @@ class Competition(models.Model):
         self._original = self._dict()  # reset
 
         # add default activity goals if new competition
-        if is_create:
+        if is_create and not self.weekly_goals_enabled:
             ActivityGoal(name ='Exercise', competition = self, metric = 'min', goal = 150, period = 'week', max_per_day = 60, max_per_week = 240).save()  # WHO recommends at least 75-150 min vigorous activity per week (capped at 4h)
             ActivityGoal(name='Move', competition=self, metric='kcal', goal=1_800, period='week', max_per_day=1_000, max_per_week=3_000).save()  # 12kcal per minute
+        if is_create:
             self.owner.my_competitions.add(self) # add owner as participant
+
+
+class WeeklyGoal(models.Model):
+    ACTIVITY_CHOICES = [
+        ('foot', 'Walking / running / hiking'),
+        ('bike', 'Biking'),
+        ('stairs', 'Stairmaster'),
+        ('swim', 'Swimming'),
+    ]
+    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name='weekly_goals')
+    activity = models.CharField(max_length=10, choices=ACTIVITY_CHOICES)
+    # Foot/bike targets use km, swimming uses meters, and stairs use minutes.
+    target = models.DecimalField(max_digits=10, decimal_places=2)
+    reward_points = models.PositiveIntegerField()
+
+
+class WeeklyGoalAlternative(models.Model):
+    goal = models.ForeignKey(WeeklyGoal, on_delete=models.CASCADE, related_name='alternatives')
+    activity = models.CharField(max_length=10, choices=WeeklyGoal.ACTIVITY_CHOICES)
+    target = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['goal', 'activity'], name='unique_weekly_alternative')]
 
 
 class Team(models.Model):

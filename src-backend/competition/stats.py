@@ -7,6 +7,59 @@ from rest_framework import status
 
 from django.db.models import Sum, Count, ExpressionWrapper, DurationField, F, Q, IntegerField
 from django.db.models.functions import TruncDay, Now, ExtractDay
+from django.utils import timezone
+
+
+def weekly_competition_stats(competition, last_seven_days=False):
+    from .weekly_goals import weekly_results
+    from .serializers import WeeklyGoalSerializer
+    from custom_user.models import CustomUser
+
+    weeks, progress, awards = weekly_results(competition)
+    today = timezone.localdate()
+    users = {u['id']: u for u in CustomUser.objects.filter(my_competitions=competition)
+             .values('id', 'username', 'strava_allow_follow', 'strava_athlete_id').order_by('username', 'id')}
+    for user in users.values():
+        if not user['strava_allow_follow']:
+            user['strava_athlete_id'] = None
+    totals = {user_id: 0 for user_id in users}
+    series_all, series_user, weekly_points = {}, {}, {}
+    if last_seven_days:
+        sunday = today - datetime.timedelta(days=(today.weekday() + 1) % 7)
+        monday = sunday - datetime.timedelta(days=6)
+    for workout_awards in awards.values():
+        for award in workout_awards:
+            if last_seven_days and not monday <= award['date'] <= sunday:
+                continue
+            user_id, points = award['user'], award['points']
+            if user_id not in totals:
+                continue
+            totals[user_id] += points
+            week = (award['date'] - datetime.timedelta(days=award['date'].weekday())).isoformat()
+            weekly_points.setdefault(week, {}).setdefault(user_id, 0)
+            weekly_points[week][user_id] += points
+            days_ago = (today - award['date']).days
+            series_all.setdefault(days_ago, {'total': 0})['total'] += points
+            series_user.setdefault(user_id, {}).setdefault(days_ago, {'total': 0})['total'] += points
+    rankings = _add_rank(
+        [{'workout__user__id': user_id, 'total_capped': points} for user_id, points in totals.items()],
+        'total_capped', users, 'workout__user__id',
+    )
+    details = {
+        'name': competition.name, 'owner': users.get(competition.owner_id),
+        'members': list(users.values()), 'member_count': len(users),
+        'active_member_count': len(progress), 'start_date': competition.start_date,
+        'start_date_count': (today - competition.start_date).days,
+        'end_date': competition.end_date, 'end_date_count': (today - competition.end_date).days,
+        'has_teams': False, 'goals': [], 'weekly_goals_enabled': True,
+        'weekly_goals': WeeklyGoalSerializer(competition.weekly_goals.all(), many=True).data,
+    }
+    return {
+        'competition': details, 'users': users, 'teams': {},
+        'timeseries': {'all': series_all, 'user': series_user, 'team': {}},
+        'leaderboard': {'individual': rankings, 'team': []},
+        'weekly': {'weeks': weeks, 'progress': progress, 'points': weekly_points, 'today': today.isoformat()},
+    }
 
 
 def _add_rank(data, key, enhance_dict, id_field, rank_field='rank', reverse=True):
@@ -40,6 +93,8 @@ def get_competition_stats(competition, last_seven_days=False):
         competition_obj = Competition.objects.get(id=competition)
     except Competition.DoesNotExist:
         return Response({"detail": "Competition not found."}, status=status.HTTP_404_NOT_FOUND)
+    if competition_obj.weekly_goals_enabled:
+        return weekly_competition_stats(competition_obj, last_seven_days)
     all_points = Points.objects.filter(Q(award__competition__id=competition) | Q(goal__competition_id=competition))
 
     if last_seven_days:

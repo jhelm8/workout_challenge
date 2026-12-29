@@ -46,6 +46,7 @@ import {useLeaveCompetitionMutation} from "../utils/reducers/joinSlice";
 import TransferOwnershipForm from "../forms/transferOwnershipForm";
 import {teamsApi} from "../utils/reducers/teamsSlice";
 import {applyFilter} from "../utils/competitionFilter";
+import {weeklyActivities, formatWeeklyAmount} from "../utils/weeklyGoals";
 
 ChartJS.register(LineElement, PointElement, CategoryScale, LinearScale, Filler, Tooltip, Legend, BarElement, ChartDataLabels);
 
@@ -609,6 +610,58 @@ function FeedBox({feed, refreshCompetition, competitionIsRefreshing, onFilter}) 
     )
 }
 
+function WeeklyGoalsBox({stats, userId}) {
+    const weeks = stats.weekly?.weeks ?? [];
+    const today = stats.weekly?.today;
+    const defaultWeek = weeks.find(week => week.start <= today && today <= week.end)
+        ?? (today < weeks[0]?.start ? weeks[0] : weeks[weeks.length - 1]);
+    const [selectedWeek, setSelectedWeek] = useState('');
+    const week = weeks.find(item => item.key === selectedWeek) ?? defaultWeek;
+    const progress = stats.weekly?.progress?.[userId]?.[week?.key] ?? {};
+    const points = stats.weekly?.points?.[week?.key] ?? {};
+    const standings = Object.values(stats.users ?? {}).sort((a, b) => (points[b.id] ?? 0) - (points[a.id] ?? 0) || a.username.localeCompare(b.username));
+    const dateLabel = date => new Date(date + "T12:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"});
+    return (
+        <BoxSection>
+            <div className="border-b-2 pb-3">
+                <span className="mx-4 text-gray-500 uppercase font-bold">Weekly Goals</span>
+                {week && <select aria-label="Challenge week" className={inputClasses({extra: "mt-3"})}
+                    value={week.key} onChange={e => setSelectedWeek(e.target.value)}>
+                    {weeks.map(item => <option key={item.key} value={item.key}>{dateLabel(item.start)} – {dateLabel(item.end)}</option>)}
+                </select>}
+            </div>
+            <p className="font-semibold mt-3">Weekly points: {points[userId] ?? 0} P</p>
+            {stats.competition.weekly_goals?.map((goal, index) => {
+                const options = [goal, ...(goal.alternatives ?? [])];
+                const complete = options.some(option => Number(progress[goal.id]?.[option.activity] ?? 0) >= Number(option.target));
+                return <div key={goal.id} className="bg-gray-100 dark:bg-gray-900 rounded-lg p-4 mt-3">
+                    <div className="flex justify-between gap-2 font-semibold">
+                        <span>Goal {index + 1}{complete ? " · Complete" : ""}</span>
+                        <span>{goal.reward_points} P</span>
+                    </div>
+                    {options.map((option, optionIndex) => {
+                        const amount = Number(progress[goal.id]?.[option.activity] ?? 0);
+                        const target = Number(option.target);
+                        return <div key={option.activity}>
+                            {optionIndex > 0 && <p className="text-xs font-bold text-sky-600 mt-2">OR</p>}
+                            <div className="text-sm text-gray-500 my-2">{weeklyActivities[option.activity]} · {formatWeeklyAmount(amount, option.activity)} / {formatWeeklyAmount(target, option.activity)}</div>
+                            <div className="h-3 rounded-full bg-gray-200 dark:bg-gray-700">
+                                <div className="h-3 rounded-full bg-sky-600" style={{width: Math.min(100, 100 * amount / target) + "%"}}/>
+                            </div>
+                        </div>;
+                    })}
+                </div>;
+            })}
+            <details className="mt-4">
+                <summary className="cursor-pointer font-semibold">Weekly standings</summary>
+                {standings.map(person => <div key={person.id} className="flex justify-between text-sm py-1">
+                    <span>{person.username}</span><span>{points[person.id] ?? 0} P</span>
+                </div>)}
+            </details>
+        </BoxSection>
+    );
+}
+
 function ActivityGoalsBox({user, stats, feed, competitionId, userId, isOwner}) {
 
     const [showModifyGoals, setShowModifyGoals] = useState(false);
@@ -1029,7 +1082,9 @@ export default function Competition() {
                                 <ErrorBoxSection additionalClasses="mb-4"
                                     errorMsg={statsError?.status + ' / ' + (statsError?.error || statsError?.message || statsError?.data?.detail)}/>
                             ) : (
-                                <ActivityGoalsBox user={user} stats={viewStats} feed={viewFeed} competitionId={id} userId={viewUserId} isOwner={isOwner} />
+                                viewStats?.competition?.weekly_goals_enabled
+                                    ? <WeeklyGoalsBox stats={stats} userId={viewUserId}/>
+                                    : <ActivityGoalsBox user={user} stats={viewStats} feed={viewFeed} competitionId={id} userId={viewUserId} isOwner={isOwner} />
                             )
                         }
                     </div>

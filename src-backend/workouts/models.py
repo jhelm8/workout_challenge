@@ -164,7 +164,7 @@ class Workout(models.Model):
     duration = models.DurationField(null=False)
     intensity_category = models.IntegerField(null=True, choices=INTENSITY_CATEGORIES)
     kcal = models.DecimalField(null=True, max_digits=7, decimal_places=2)
-    distance = models.DecimalField(null=True, max_digits=7, decimal_places=2)
+    distance = models.DecimalField(null=True, max_digits=8, decimal_places=3)
     steps = models.IntegerField(null=True)
 
     strava_id = models.BigIntegerField(unique=True, null=True)

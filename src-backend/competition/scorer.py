@@ -50,7 +50,7 @@ def trigger_workout_change(instance, new, changes):
         # newly created workout - add point entries
         Points = apps.get_model('competition', 'Points')
         start_datetime = datetime.datetime.strptime(instance.start_datetime, '%Y-%m-%dT%H:%M:%SZ') if type(instance.start_datetime) is str else instance.start_datetime
-        for competition in instance.user.my_competitions.filter(start_date__lte=start_datetime, end_date__gte=start_datetime):
+        for competition in instance.user.my_competitions.filter(start_date__lte=start_datetime, end_date__gte=start_datetime, weekly_goals_enabled=False):
             for goal in competition.activitygoal_set.all():
                 if goal.count_steps_as_walks or instance.sport_type != 'Steps':
                     points = _calculate_points_raw(goal=goal, workout=instance, user=instance.user)
@@ -117,6 +117,8 @@ def trigger_goal_change(instance, new, changes):
 
 
 def trigger_competition_change(instance, new, changes):
+    if instance.weekly_goals_enabled:
+        return
     Points = apps.get_model('competition', 'Points')
     RecalcRequest = apps.get_model('custom_user', 'RecalcRequest')
     Workout = apps.get_model('workouts', 'Workout')
@@ -175,6 +177,8 @@ def trigger_user_change(instance, new, changes):
             Workout = apps.get_model('workouts', 'Workout')
             Competition = apps.get_model('competition', 'Competition')
             for competition in Competition.objects.filter(pk__in=changes['my_competitions'][1]):
+                if competition.weekly_goals_enabled:
+                    continue
                 workout_lst = Workout.objects.filter(user=instance, start_datetime__gte=competition.start_date, start_datetime__lte=competition.end_date + datetime.timedelta(days=1))
                 for goal in competition.activitygoal_set.all():
                     for workout in workout_lst:

@@ -18,6 +18,10 @@ from custom_user.point_recalc import recalc_points
 from .models import Competition, Team, ActivityGoal, Points
 from .serializers import CompetitionSerializer, TeamSerializer, ActivityGoalSerializer, PointsSerializer
 from .stats import get_competition_stats
+from .weekly_goals import weekly_results
+from workouts.models import Workout
+from datetime import datetime, time, timedelta
+from django.utils import timezone
 
 from celery import current_app
 import json
@@ -50,12 +54,11 @@ class TeamViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # return all teams the user is a member of and all teams of competitions the user participates in
         #time.sleep(3)  # throttle for testing
-        return Team.objects.filter(Q(user=self.request.user) | Q(competition__user=self.request.user)).distinct().order_by('name')
+        return Team.objects.filter(Q(user=self.request.user) | Q(competition__user=self.request.user), competition__weekly_goals_enabled=False).distinct().order_by('name')
 
     def perform_create(self, serializer):
 
         competition_obj = serializer.validated_data.get('competition')
-
         # if has_teams is disabled, don't allow creation of teams
         if competition_obj.has_teams is False:
             raise PermissionDenied("Teams are disabled for this competition.")
@@ -76,10 +79,12 @@ class ActivityGoalViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # return all competition categories the user is owner of or a participant of
         #time.sleep(3)  # throttle for testing
-        return ActivityGoal.objects.filter(Q(competition__owner=self.request.user) | Q(competition__user=self.request.user)).distinct().order_by('name')
+        return ActivityGoal.objects.filter(Q(competition__owner=self.request.user) | Q(competition__user=self.request.user), competition__weekly_goals_enabled=False).distinct().order_by('name')
 
     def perform_create(self, serializer):
         competition_obj = serializer.validated_data.get('competition')
+        if competition_obj.weekly_goals_enabled:
+            raise PermissionDenied("Edit weekly goals through the competition settings.")
 
         # only allow user to create a team if they are a member or owner of the competition
         if competition_obj.owner != self.request.user:
@@ -194,8 +199,11 @@ class CompetitionStatsQueryView(APIView):
 
     def get(self, request, competition):
         # Membership check first, cache second: a cached leaderboard must never be served to a non-member
-        if not Competition.objects.filter(Q(owner=request.user) | Q(user=request.user), pk=competition).exists():
+        competition_obj = Competition.objects.filter(Q(owner=request.user) | Q(user=request.user), pk=competition).first()
+        if competition_obj is None:
             raise PermissionDenied("You are not a participant of this competition.")
+        if competition_obj.weekly_goals_enabled:
+            return Response(get_competition_stats(competition))
         response_obj = cache.get_or_set(f"competition_stats_{competition}", lambda: get_competition_stats(competition), 30)
         return Response(response_obj)
 
@@ -236,6 +244,35 @@ class FeedQueryView(APIView):
         except (TypeError, ValueError):
             limit = settings.FEED_MAX_WORKOUTS
         limit = max(1, min(limit, settings.FEED_MAX_WORKOUTS))
+
+        competition_obj = competition_obj.first()
+        if competition_obj.weekly_goals_enabled:
+            _, _, awards = weekly_results(competition_obj)
+            labels = dict(competition_obj.weekly_goals.model.ACTIVITY_CHOICES)
+            tz = timezone.get_default_timezone()
+            start = timezone.make_aware(datetime.combine(competition_obj.start_date, time.min), tz)
+            end = timezone.make_aware(datetime.combine(competition_obj.end_date + timedelta(days=1), time.min), tz)
+            workouts = Workout.objects.filter(
+                user__in=competition_obj.user.all(), start_datetime__gte=start, start_datetime__lt=end
+            ).select_related('user').order_by('-start_datetime', '-pk')[:limit]
+            rows = []
+            for workout in workouts:
+                workout_awards = awards.get(workout.pk, [])
+                points = sum(award['points'] for award in workout_awards)
+                rows.append({
+                    'workout': workout.pk, 'workout__user': workout.user_id,
+                    'workout__user__username': workout.user.username,
+                    'workout__user__strava_allow_follow': workout.user.strava_allow_follow,
+                    'workout__sport_type': workout.sport_type,
+                    'workout__start_datetime': workout.start_datetime,
+                    'workout__duration': workout.duration.total_seconds(),
+                    'workout__steps': workout.steps, 'workout__strava_id': workout.strava_id,
+                    'points_capped': points, 'points_raw': points,
+                    'details': [{'goal__name': 'Weekly goal · ' + labels[award['activity']],
+                                 'points_capped': award['points'], 'points_raw': award['points']}
+                                for award in workout_awards],
+                })
+            return Response(rows)
 
         all_points = Points.objects.filter(Q(award__competition__id=competition) | Q(goal__competition_id=competition)).order_by('-workout__start_datetime', '-workout__steps', '-workout__duration', '-workout', '-workout__user')
 
@@ -298,6 +335,8 @@ class JoinTeamView(APIView):
         user = user[0]
 
         competition = team.competition
+        if competition.weekly_goals_enabled or not competition.has_teams:
+            return Response({"message": "Teams are disabled for this competition."}, status=status.HTTP_400_BAD_REQUEST)
         competition_teams = competition.team_set.all()
 
         # The owner can move anyone. Other participants can pick their own team (unless the organizer assigns teams)

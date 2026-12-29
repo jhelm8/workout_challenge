@@ -6,6 +6,11 @@ import {
 } from "../utils/reducers/competitionsSlice";
 import {useNavigate} from "react-router";
 import {ChangeOwnerButton, DeleteButton, Modal, SaveButton, SingleForm} from "./basicComponents";
+import WeeklyGoalsFields from "./weeklyGoalsFields";
+import {goalToInput, goalToApi} from "../utils/weeklyGoals";
+import {useDispatch} from "react-redux";
+import {statsApi} from "../utils/reducers/statsSlice";
+import {feedApi} from "../utils/reducers/feedSlice";
 
 
 const fields = {
@@ -54,6 +59,12 @@ const fields = {
 
 export default function CompetitionForm({competition, setModalState, setShowTransferCompetitionModal}) {
     const navigate = useNavigate();
+    const dispatch = useDispatch();
+    const [convertToWeekly, setConvertToWeekly] = useState(false);
+    const isWeekly = competition === undefined || competition.weekly_goals_enabled || convertToWeekly;
+    const [weeklyGoals, setWeeklyGoals] = useState(() => competition?.weekly_goals?.length
+        ? competition.weekly_goals.map(goal => ({...goalToInput(goal), alternatives: (goal.alternatives ?? []).map(goalToInput)}))
+        : [{activity: "foot", target: "5", reward_points: "100", alternatives: []}]);
 
     const [values, setValues] = useState({});
     const [fieldErrors, setFieldErrors] = useState({});
@@ -97,6 +108,10 @@ export default function CompetitionForm({competition, setModalState, setShowTran
     
     // conditionally show/hide organizer_assigns_teams 
     const finalFields = {...fields};
+    if (isWeekly) {
+        delete finalFields.has_teams;
+        delete finalFields.organizer_assigns_teams;
+    }
     if (!values.has_teams) {
         delete finalFields.organizer_assigns_teams;
     }
@@ -127,22 +142,51 @@ export default function CompetitionForm({competition, setModalState, setShowTran
 
     // form action button right
     async function handleSubmit() {
+        setFormError('');
+        if (!values.name?.trim() || !values.start_date || !values.end_date || values.end_date < values.start_date) {
+            setFormError('Enter a name and valid start and end dates.');
+            return;
+        }
+        if (isWeekly && weeklyGoals.some(goal => [goal, ...(goal.alternatives ?? [])].some(option =>
+            !Number.isFinite(Number(option.target)) || Number(option.target) <= 0) ||
+            !Number.isInteger(Number(goal.reward_points)) || Number(goal.reward_points) < 1 || Number(goal.reward_points) > 1000000)) {
+            setFormError('Enter a positive target and a whole number of points for each goal.');
+            return;
+        }
+        const payload = {...values};
+        delete payload.weekly_goals;
+        if (isWeekly) {
+            payload.weekly_goals = weeklyGoals.map(goal => ({
+                ...goalToApi(goal),
+                reward_points: Number(goal.reward_points),
+                alternatives: (goal.alternatives ?? []).map(goalToApi),
+            }));
+            payload.has_teams = false;
+            payload.organizer_assigns_teams = false;
+            payload.weekly_goals_enabled = true;
+        }
+        if (convertToWeekly && !window.confirm("Switch this challenge to individual weekly scoring? Existing scores will be recalculated from workouts and teams will be hidden. This switch cannot be undone in the app.")) {
+            return;
+        }
         if (competition !== undefined) {
             // update competition
             try {
-                const result = await updateEntry(values).unwrap();
+                const result = await updateEntry(payload).unwrap();
+                dispatch(statsApi.util.invalidateTags([{type: 'Stats', id: competition.id}]));
+                dispatch(feedApi.util.invalidateTags([{type: 'Feed', id: competition.id}]));
                 console.log('Update Competition success:', result);
                 setModalState(false);
                 document.body.classList.remove('body-no-scroll');
-                window.alert('Saved. Changes might take up to 10 minutes to reflect on the competition page for all users.');
+                window.alert('Competition saved.');
             } catch (err) {
                 console.error('Update Competition failed', err);
                 setFieldErrors(err.data);
+                setFormError(JSON.stringify(err.data || 'Could not save competition.'));
             }
         } else {
             // create competition
             try {
-                const result = await createEntry(values).unwrap();
+                const result = await createEntry(payload).unwrap();
                 console.log('Create Competition success:', result);
                 setModalState(false);
                 document.body.classList.remove('body-no-scroll');
@@ -150,6 +194,7 @@ export default function CompetitionForm({competition, setModalState, setShowTran
             } catch (err) {
                 console.error('Create Competition failed', err);
                 setFieldErrors(err.data);
+                setFormError(JSON.stringify(err.data || 'Could not create competition.'));
             }
         }
     }
@@ -157,6 +202,14 @@ export default function CompetitionForm({competition, setModalState, setShowTran
     return (
         <Modal title="Competition" landscape={true} setShowModal={setModalState} isLoading={updateIsLoading || createIsLoading || deleteIsLoading}>
             <SingleForm fields={finalFields} values={values} setValues={setValues} errors={fieldErrors}/>
+            {competition && !competition.weekly_goals_enabled && <label className="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={convertToWeekly} onChange={e => setConvertToWeekly(e.target.checked)}/>
+                Switch to individual weekly goals
+            </label>}
+            {isWeekly && <>
+                <p className="text-sm text-gray-500">Individual competition. Editing goals later recalculates points for the entire challenge.</p>
+                <WeeklyGoalsFields goals={weeklyGoals} setGoals={setWeeklyGoals}/>
+            </>}
             <div className="text-center text-red-500 text-xs italic">{formError}</div>
             <div className="relative flex justify-between items-center">
                 <DeleteButton onClick={handleDiscard} label={(competition !== undefined) ? "Delete" : "Discard"} highlighted={false} larger={true} />

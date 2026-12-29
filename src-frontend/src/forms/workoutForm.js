@@ -8,7 +8,7 @@ import {AddButton, DeleteButton, Modal, SaveButton, SingleForm} from "./basicCom
 import {statsApi} from "../utils/reducers/statsSlice";
 import {feedApi} from "../utils/reducers/feedSlice";
 import {useDispatch} from "react-redux";
-import {kmToMilesInput, milesToKm} from "../utils/distance";
+import {kmToMilesInput} from "../utils/distance";
 
 export const workoutTypes = {
     "Steps": {"label": "Total Daily Steps", "label_short": "Steps"},
@@ -191,6 +191,16 @@ function formatTime(totalSeconds) {
     return `${hours}:${minutes}:${seconds}`;
 }
 
+const workoutDistanceToInput = (distance, sport) => {
+    if (distance === null || distance === undefined || distance === "") return distance;
+    return sport === "Swim" ? String(Number((Number(distance) * 1000).toFixed(2))) : kmToMilesInput(distance);
+};
+
+const workoutDistanceToApi = (distance, sport) => {
+    if (distance === null || distance === undefined || distance === "") return null;
+    return sport === "Swim" ? (Number(distance) / 1000).toFixed(3) : (Number(distance) * 1.609344).toFixed(3);
+};
+
 
 export default function WorkoutForm({id, setModalState, scaling_distance}) {
     const dispatch = useDispatch();
@@ -249,7 +259,7 @@ export default function WorkoutForm({id, setModalState, scaling_distance}) {
     // load current form values
     useEffect(() => {
         if (initWorkout !== undefined) {
-            setValues({...initWorkout, distance: kmToMilesInput(initWorkout.distance), start_date: initWorkout.start_datetime.substring(0, 10)});
+            setValues({...initWorkout, distance: workoutDistanceToInput(initWorkout.distance, initWorkout.sport_type), start_date: initWorkout.start_datetime.substring(0, 10)});
         }
     }, [initWorkout])
 
@@ -269,7 +279,7 @@ export default function WorkoutForm({id, setModalState, scaling_distance}) {
             // save and add another
             try {
                 let tmpValues = {...values};
-                if ('distance' in tmpValues) tmpValues.distance = milesToKm(tmpValues.distance);
+                if ('distance' in tmpValues) tmpValues.distance = workoutDistanceToApi(tmpValues.distance, tmpValues.sport_type);
                 if (tmpValues.sport_type === "Steps") {
                     tmpValues.start_datetime = tmpValues.start_date + "T23:59";
                 } else {
@@ -293,7 +303,7 @@ export default function WorkoutForm({id, setModalState, scaling_distance}) {
     // form action button right
     async function handleSubmit() {
         let tmpValues = {...values};
-        if ('distance' in tmpValues) tmpValues.distance = milesToKm(tmpValues.distance);
+        if ('distance' in tmpValues) tmpValues.distance = workoutDistanceToApi(tmpValues.distance, tmpValues.sport_type);
         if (tmpValues.sport_type === "Steps") {
             tmpValues.start_datetime = tmpValues.start_date + "T23:59";
         } else {
@@ -331,10 +341,21 @@ export default function WorkoutForm({id, setModalState, scaling_distance}) {
 
     const [activeFields, setActiveFields] = useState(fields);
 
+    function updateFields(next) {
+        if ((values.sport_type === "Swim") !== (next.sport_type === "Swim") &&
+            values.distance !== null && values.distance !== undefined && values.distance !== "") {
+            const km = values.sport_type === "Swim" ? Number(values.distance) / 1000 : Number(values.distance) * 1.609344;
+            next.distance = next.sport_type === "Swim" ? String(Number((km * 1000).toFixed(2))) : String(Number((km / 1.609344).toFixed(4)));
+        }
+        setValues(next);
+    }
+
     // if workout type is walk, add additional field "steps" for people to estimate time and distance
     useEffect(() => {
         if (values.sport_type === "Steps") {
             setActiveFields(steps_fields);
+        } else if (values.sport_type === "Swim") {
+            setActiveFields({...fields, distance: {...fields.distance, label: "Distance (m)", decimal_places: 2}});
         } else {
             setActiveFields(fields);
         }
@@ -342,7 +363,7 @@ export default function WorkoutForm({id, setModalState, scaling_distance}) {
 
     return (
         <Modal title="Workout" landscape={true} setShowModal={setModalState} isLoading={iniLoading || updateIsLoading || createIsLoading || deleteIsLoading}>
-            <SingleForm fields={activeFields} values={values} setValues={setValues} errors={fieldErrors}/>
+            <SingleForm fields={activeFields} values={values} setValues={updateFields} errors={fieldErrors}/>
             <div className="text-center text-red-500 text-xs italic">{formError}</div>
             {(id !== true && values.sport_type !== "Steps" && (values?.strava_id === null || values?.strava_id === '')) ? <div className="text-center text-orange-500 text-xs italic"><b>Note:</b> Empty the kcal field to re-calculate after changes to the workout type, duration, or intensity.</div> : null}
             <div className="relative flex justify-between items-center">
