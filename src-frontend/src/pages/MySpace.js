@@ -204,8 +204,6 @@ function WorkoutsBox({workouts, user, setLinkStrava}) {
 }
 
 
-const teamLabel = (name) => !name ? "My Team" : /\bteam\b/i.test(name) ? name : `${name} Team`;
-
 function CompetitionRow({competition, user}) {
 
     const {
@@ -217,14 +215,6 @@ function CompetitionRow({competition, user}) {
     } = useGetStatsByIdQuery(competition.id, {
         pollingInterval: 90000, // 90 seconds
     });
-
-    const [teamId, setTeamId] = useState(undefined);
-    useEffect(() => {
-        if (stats?.teams && user?.my_teams) {
-            const tmpTeamId = Object.keys(stats?.teams).find(item => user?.my_teams.includes(parseInt(item)));
-            setTeamId(tmpTeamId);
-        }
-    }, [stats, user])
 
     const navigate = useNavigate();
     const handleClick = (id) => {
@@ -248,12 +238,7 @@ function CompetitionRow({competition, user}) {
                         ((stats.users?.[user?.id]?.rank == null) ? (
                             <span className="text-gray-400">Time to work out!</span>
                         ) : (
-                            <>No. <span className="text-xl font-semibold">{stats.users[user.id].rank}</span>
-                                {(competition.has_teams) ? (
-                                    <span className="text-gray-400 italic"><br/><span className="font-semibold">{teamLabel(stats.teams?.[teamId]?.name)}:</span> #{stats.teams?.[teamId]?.rank}</span>
-                                ) : null
-                                }
-                            </>
+                            <>No. <span className="text-xl font-semibold">{stats.users[user.id].rank}</span></>
                         ))
                 ) :
                 <span className="text-gray-400">Not yet started</span>
