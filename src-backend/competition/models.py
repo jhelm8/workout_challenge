@@ -41,6 +41,17 @@ class Competition(models.Model):
     organizer_assigns_teams = models.BooleanField(default=False)
     weekly_goals_enabled = models.BooleanField(default=False)
 
+    @property
+    def weekly_goals(self):
+        return self.all_weekly_goals.filter(week_start__isnull=True).order_by('pk')
+
+    @property
+    def weekly_schedule(self):
+        weeks = {}
+        for goal in self.all_weekly_goals.filter(week_start__isnull=False).prefetch_related('alternatives').order_by('week_start', 'pk'):
+            weeks.setdefault(goal.week_start, []).append(goal)
+        return [{'week_start': week, 'goals': goals} for week, goals in weeks.items()]
+
     join_code = models.CharField(
         blank=False,
         null=False,
@@ -145,7 +156,9 @@ class WeeklyGoal(models.Model):
         ('stairs', 'Stairmaster'),
         ('swim', 'Swimming'),
     ]
-    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name='weekly_goals')
+    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name='all_weekly_goals')
+    # Null goals are the default for weeks without a custom schedule.
+    week_start = models.DateField(null=True, blank=True)
     activity = models.CharField(max_length=10, choices=ACTIVITY_CHOICES)
     # Foot/bike targets use km, swimming uses meters, and stairs use minutes.
     target = models.DecimalField(max_digits=10, decimal_places=2)

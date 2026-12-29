@@ -618,6 +618,8 @@ function WeeklyGoalsBox({stats, userId}) {
     const [selectedWeek, setSelectedWeek] = useState('');
     const week = weeks.find(item => item.key === selectedWeek) ?? defaultWeek;
     const progress = stats.weekly?.progress?.[userId]?.[week?.key] ?? {};
+    const goals = stats.competition.weekly_schedule?.find(item => item.week_start === week?.key)?.goals
+        ?? stats.competition.weekly_goals ?? [];
     const points = stats.weekly?.points?.[week?.key] ?? {};
     const standings = Object.values(stats.users ?? {}).sort((a, b) => (points[b.id] ?? 0) - (points[a.id] ?? 0) || a.username.localeCompare(b.username));
     const dateLabel = date => new Date(date + "T12:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"});
@@ -631,7 +633,7 @@ function WeeklyGoalsBox({stats, userId}) {
                 </select>}
             </div>
             <p className="font-semibold mt-3">Weekly points: {points[userId] ?? 0} P</p>
-            {stats.competition.weekly_goals?.map((goal, index) => {
+            {goals.map((goal, index) => {
                 const options = [goal, ...(goal.alternatives ?? [])];
                 const complete = options.some(option => Number(progress[goal.id]?.[option.activity] ?? 0) >= Number(option.target));
                 return <div key={goal.id} className="bg-gray-100 dark:bg-gray-900 rounded-lg p-4 mt-3">

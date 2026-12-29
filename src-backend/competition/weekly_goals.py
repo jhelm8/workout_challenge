@@ -18,15 +18,16 @@ ACTIVITIES = {
 
 def weekly_results(competition):
     """Calculate completion from current workouts so edits and deletions are reflected."""
-    goals = list(competition.weekly_goals.prefetch_related('alternatives'))
-    by_sport = defaultdict(list)
+    goals = list(competition.all_weekly_goals.prefetch_related('alternatives'))
+    custom_weeks = {goal.week_start for goal in goals if goal.week_start is not None}
+    by_sport = defaultdict(lambda: defaultdict(list))
     for goal in goals:
         options = [(goal.activity, goal.target)] + [
             (option.activity, option.target) for option in goal.alternatives.all()
         ]
         for activity, target in options:
             for sport in ACTIVITIES[activity]:
-                by_sport[sport].append((goal, activity, target))
+                by_sport[sport][goal.week_start].append((goal, activity, target))
     tz = timezone.get_default_timezone()
     start = timezone.make_aware(datetime.combine(competition.start_date, time.min), tz)
     end = timezone.make_aware(datetime.combine(competition.end_date + timedelta(days=1), time.min), tz)
@@ -42,7 +43,8 @@ def weekly_results(competition):
     for workout in workouts.iterator(chunk_size=2000):
         day = timezone.localtime(workout['start_datetime'], tz).date()
         monday = day - timedelta(days=day.weekday())
-        for goal, activity, target in by_sport[workout['sport_type']]:
+        goal_week = monday if monday in custom_weeks else None
+        for goal, activity, target in by_sport[workout['sport_type']].get(goal_week, []):
             goal_key = (workout['user_id'], monday.isoformat(), goal.pk)
             key = (*goal_key, activity)
             if activity == 'stairs':

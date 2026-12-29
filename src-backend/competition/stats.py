@@ -12,7 +12,7 @@ from django.utils import timezone
 
 def weekly_competition_stats(competition, last_seven_days=False):
     from .weekly_goals import weekly_results
-    from .serializers import WeeklyGoalSerializer
+    from .serializers import WeeklyGoalSerializer, WeeklyScheduleSerializer
     from custom_user.models import CustomUser
 
     weeks, progress, awards = weekly_results(competition)
@@ -53,6 +53,7 @@ def weekly_competition_stats(competition, last_seven_days=False):
         'end_date': competition.end_date, 'end_date_count': (today - competition.end_date).days,
         'has_teams': False, 'goals': [], 'weekly_goals_enabled': True,
         'weekly_goals': WeeklyGoalSerializer(competition.weekly_goals.all(), many=True).data,
+        'weekly_schedule': WeeklyScheduleSerializer(competition.weekly_schedule, many=True).data,
     }
     return {
         'competition': details, 'users': users, 'teams': {},

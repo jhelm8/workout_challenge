@@ -6,8 +6,8 @@ import {
 } from "../utils/reducers/competitionsSlice";
 import {useNavigate} from "react-router";
 import {ChangeOwnerButton, DeleteButton, Modal, SaveButton, SingleForm} from "./basicComponents";
-import WeeklyGoalsFields from "./weeklyGoalsFields";
-import {goalToInput, goalToApi} from "../utils/weeklyGoals";
+import WeeklyScheduleFields from "./weeklyScheduleFields";
+import {challengeWeeks, goalsToInput, goalsToApi} from "../utils/weeklyGoals";
 import {useDispatch} from "react-redux";
 import {statsApi} from "../utils/reducers/statsSlice";
 import {feedApi} from "../utils/reducers/feedSlice";
@@ -63,8 +63,17 @@ export default function CompetitionForm({competition, setModalState, setShowTran
     const [convertToWeekly, setConvertToWeekly] = useState(false);
     const isWeekly = competition === undefined || competition.weekly_goals_enabled || convertToWeekly;
     const [weeklyGoals, setWeeklyGoals] = useState(() => competition?.weekly_goals?.length
-        ? competition.weekly_goals.map(goal => ({...goalToInput(goal), alternatives: (goal.alternatives ?? []).map(goalToInput)}))
+        ? goalsToInput(competition.weekly_goals)
         : [{activity: "foot", target: "5", reward_points: "100", alternatives: []}]);
+    const [weeklySchedule, setWeeklySchedule] = useState(() => {
+        const saved = Object.fromEntries((competition?.weekly_schedule ?? []).map(week => [week.week_start, goalsToInput(week.goals)]));
+        if (competition?.weekly_goals?.length) {
+            challengeWeeks(competition.start_date, competition.end_date).slice(1).forEach(week => {
+                if (!saved[week.key]) saved[week.key] = goalsToInput(competition.weekly_goals);
+            });
+        }
+        return saved;
+    });
 
     const [values, setValues] = useState({});
     const [fieldErrors, setFieldErrors] = useState({});
@@ -147,7 +156,13 @@ export default function CompetitionForm({competition, setModalState, setShowTran
             setFormError('Enter a name and valid start and end dates.');
             return;
         }
-        if (isWeekly && weeklyGoals.some(goal => [goal, ...(goal.alternatives ?? [])].some(option =>
+        const weeks = challengeWeeks(values.start_date, values.end_date);
+        const weekKeys = new Set(weeks.map(week => week.key));
+        const scheduledWeeks = weeks.filter((week, index) => index > 0 || weeklySchedule[week.key])
+            .map(week => [week.key, weeklySchedule[week.key] ?? weeklyGoals]);
+        const removedWeeks = Object.keys(weeklySchedule).filter(key => !weekKeys.has(key)).length;
+        const allGoals = [...weeklyGoals, ...scheduledWeeks.flatMap(([, goals]) => goals)];
+        if (isWeekly && allGoals.some(goal => [goal, ...(goal.alternatives ?? [])].some(option =>
             !Number.isFinite(Number(option.target)) || Number(option.target) <= 0) ||
             !Number.isInteger(Number(goal.reward_points)) || Number(goal.reward_points) < 1 || Number(goal.reward_points) > 1000000)) {
             setFormError('Enter a positive target and a whole number of points for each goal.');
@@ -155,16 +170,15 @@ export default function CompetitionForm({competition, setModalState, setShowTran
         }
         const payload = {...values};
         delete payload.weekly_goals;
+        delete payload.weekly_schedule;
         if (isWeekly) {
-            payload.weekly_goals = weeklyGoals.map(goal => ({
-                ...goalToApi(goal),
-                reward_points: Number(goal.reward_points),
-                alternatives: (goal.alternatives ?? []).map(goalToApi),
-            }));
+            payload.weekly_goals = goalsToApi(weeklyGoals);
+            payload.weekly_schedule = scheduledWeeks.map(([week_start, goals]) => ({week_start, goals: goalsToApi(goals)}));
             payload.has_teams = false;
             payload.organizer_assigns_teams = false;
             payload.weekly_goals_enabled = true;
         }
+        if (isWeekly && removedWeeks > 0 && !window.confirm("The new dates exclude custom weeks. Remove those weeks' goals when saving?")) return;
         if (convertToWeekly && !window.confirm("Switch this challenge to individual weekly scoring? Existing scores will be recalculated from workouts and teams will be hidden. This switch cannot be undone in the app.")) {
             return;
         }
@@ -207,8 +221,9 @@ export default function CompetitionForm({competition, setModalState, setShowTran
                 Switch to individual weekly goals
             </label>}
             {isWeekly && <>
-                <p className="text-sm text-gray-500">Individual competition. Editing goals later recalculates points for the entire challenge.</p>
-                <WeeklyGoalsFields goals={weeklyGoals} setGoals={setWeeklyGoals}/>
+                <p className="text-sm text-gray-500">Individual competition. Editing a week's goals recalculates that week's points.</p>
+                <WeeklyScheduleFields start={values.start_date} end={values.end_date}
+                    goals={weeklyGoals} setGoals={setWeeklyGoals} schedule={weeklySchedule} setSchedule={setWeeklySchedule}/>
             </>}
             <div className="text-center text-red-500 text-xs italic">{formError}</div>
             <div className="relative flex justify-between items-center">
