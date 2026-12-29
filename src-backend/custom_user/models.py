@@ -89,7 +89,7 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     # personal 7 day goals
     goal_active_days = models.IntegerField(null=True, blank=True, default=3)
     goal_workout_minutes = models.IntegerField(null=True, blank=True, default=150)
-    goal_distance = models.IntegerField(null=True, blank=True, default=None)
+    goal_distance = models.DecimalField(null=True, blank=True, default=None, max_digits=10, decimal_places=2)
 
     # personal scaling factors
     scaling_kcal = models.DecimalField(null=False, blank=False, default=1, max_digits=8, decimal_places=4, validators=[

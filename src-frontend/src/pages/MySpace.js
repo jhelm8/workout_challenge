@@ -33,6 +33,7 @@ import {useDispatch} from "react-redux";
 import GoalEqualizerForm from "../forms/equalizerForm";
 import {useLazySyncStravaQuery} from "../utils/reducers/linkSlice";
 import {statsApi, useGetStatsByIdQuery} from "../utils/reducers/statsSlice";
+import {formatMiles, kmToMiles} from "../utils/distance";
 import {feedApi} from "../utils/reducers/feedSlice";
 import {BeatLoader} from "react-spinners";
 
@@ -176,7 +177,7 @@ function WorkoutsBox({workouts, user, setLinkStrava}) {
                                     {(workout.sport_type !== "Steps") && <div className="text-sm text-gray-600 dark:text-gray-400">{Math.round(workout.kcal).toLocaleString()}<span className="text-sm"> kcal < /span></div>}
                                 </div>
                                 {/* Desktop view (normal) */}
-                                <div className="hidden md:block">{(workout.sport_type === "Steps") ? workout.steps?.toLocaleString() : workout.duration.substring(0, 5)} <span className="font-semibold text-base">{getWorkoutType(workout.sport_type).label_short}</span> {(workout.distance && workout.sport_type !== "Steps") ? (<span className="hidden sm:inline">({workout.distance}km)</span>) : (null)}</div>
+                                <div className="hidden md:block">{(workout.sport_type === "Steps") ? workout.steps?.toLocaleString() : workout.duration.substring(0, 5)} <span className="font-semibold text-base">{getWorkoutType(workout.sport_type).label_short}</span> {(workout.distance && workout.sport_type !== "Steps") ? (<span className="hidden sm:inline">({formatMiles(workout.distance)} mi)</span>) : (null)}</div>
                             </td>
                             <td className="py-2 px-4 hidden md:table-cell">
                                 {(workout.kcal) ? (
@@ -405,7 +406,7 @@ function ThirtyDayStats({thirtyDayStats}) {
                     <Ruler className="w-6 h-6 text-gray-500"/>
                     <div className="flex flex-col px-4 text-left">
                         <div className="text-xs tracking-wide text-gray-500">Distance</div>
-                        <div><span className="text-3xl">{Math.round(thirtyDayStats.distance).toLocaleString()}</span>km
+                        <div><span className="text-3xl">{formatMiles(thirtyDayStats.distance)}</span> mi
                         </div>
                     </div>
                 </div>
@@ -442,7 +443,7 @@ function SevenDayStats({sevenDayStats, user}) {
                         <div className="flex flex-col px-4 text-left" style={{width: '220px'}}>
                             <div className="tracking-wide text-gray-500 mb-0.5">{goal.name}</div>
                             <div className="text-2xl text-sky-800 text-left mb-2">
-                                {goal.value.toLocaleString()} / {goal.target.toLocaleString()}
+                                {Number(goal.value).toLocaleString(undefined, {maximumFractionDigits: 2})} / {Number(goal.target).toLocaleString(undefined, {maximumFractionDigits: 2})}
                                 <span className="text-sm">{goal.unit}</span>
                             </div>
                             <div className="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-4">
@@ -601,7 +602,7 @@ function StatsBox({workouts, user}) {
         setThirtyDayStats({
             activeDays: _.uniqBy(filtered30Days, 'start_datetime_fmt.date_iso').length,
             workouts: filtered30Days.length,
-            distance: Math.round(_.sumBy(filtered30Days, item => +item.distance || 0) * 10) / 10,
+            distance: _.sumBy(filtered30Days, item => +item.distance || 0),
             kcal: Math.round(_.sumBy(filtered30Days, item => +item.kcal || 0)),
             time: Math.round(_.sumBy(filtered30Days, item => +item.duration_seconds || 0)),
             startDate: _.find(last5WeeksList, {offset: -29})?.dateObj?.toLocaleDateString('en-US', {
@@ -636,9 +637,9 @@ function StatsBox({workouts, user}) {
         if (user.goal_distance !== null) {
             newGoals.push({
                 name: 'Distance',
-                value: Math.round(_.sumBy(filtered7Days, item => +item.distance || 0)),
-                target: user.goal_distance,
-                unit: 'km'
+                value: kmToMiles(_.sumBy(filtered7Days, item => +item.distance || 0)),
+                target: kmToMiles(user.goal_distance),
+                unit: 'mi'
             });
         }
         setSevenDayStats(newGoals);

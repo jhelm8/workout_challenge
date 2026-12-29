@@ -11,6 +11,26 @@ import {
 import {BarLoader, BeatLoader} from "react-spinners";
 import {deepDiff, compareDictLists} from "../utils/miscellaneous";
 import {useDispatch} from "react-redux";
+import {kmToMilesInput, milesToKm} from "../utils/distance";
+
+const goalAmounts = ['goal', 'min_per_workout', 'max_per_workout', 'min_per_day', 'max_per_day', 'min_per_week', 'max_per_week'];
+
+function displayGoal(goal) {
+    if (goal.metric !== 'km') return {...goal};
+    const result = {...goal};
+    for (const key of goalAmounts) result[key] = kmToMilesInput(goal[key]);
+    return result;
+}
+
+function apiGoal(goal) {
+    const result = {...goal};
+    for (const key of goalAmounts) {
+        const value = goal[key];
+        if (value === '' || value === null || value === undefined) continue;
+        result[key] = goal.metric === 'km' ? milesToKm(value) : Number(value).toFixed(2);
+    }
+    return result;
+}
 
 const fields = {
 
@@ -23,7 +43,8 @@ const fields = {
     },
 
     "goal": {
-        "type": "number",
+        "type": "decimal",
+        "decimal_places": 4,
         "required": true,
         "read_only": false,
         "value": "1200",
@@ -53,7 +74,7 @@ const fields = {
             },
             {
                 "value": "km",
-                "label": "Distance (Km)"
+                "label": "Distance (mi)"
             },
             {
                 "value": "kj",
@@ -90,7 +111,8 @@ const fields = {
     },
 
     "min_per_workout": {
-        "type": "number",
+        "type": "decimal",
+        "decimal_places": 4,
         "required": false,
         "read_only": false,
         "label": "Minimum per workout",
@@ -99,7 +121,8 @@ const fields = {
     },
 
     "max_per_workout": {
-        "type": "number",
+        "type": "decimal",
+        "decimal_places": 4,
         "required": false,
         "read_only": false,
         "label": "Maximum per workout",
@@ -108,7 +131,8 @@ const fields = {
     },
 
     "min_per_day": {
-        "type": "number",
+        "type": "decimal",
+        "decimal_places": 4,
         "required": false,
         "read_only": false,
         "label": "Minimum per day",
@@ -117,7 +141,8 @@ const fields = {
     },
 
     "max_per_day": {
-        "type": "number",
+        "type": "decimal",
+        "decimal_places": 4,
         "required": false,
         "read_only": false,
         "label": "Maximum per day",
@@ -127,7 +152,8 @@ const fields = {
     },
 
     "min_per_week": {
-        "type": "number",
+        "type": "decimal",
+        "decimal_places": 4,
         "required": false,
         "read_only": false,
         "label": "Minimum per week",
@@ -136,7 +162,8 @@ const fields = {
     },
 
     "max_per_week": {
-        "type": "number",
+        "type": "decimal",
+        "decimal_places": 4,
         "required": false,
         "read_only": false,
         "label": "Maximum per week",
@@ -194,7 +221,7 @@ export default function ActivityGoalsForm({competitionId, setModalState}) {
         setFieldErrors({});
         setFormError('');
         let noErrors = true;
-        const { newEntries, deletedEntries, changedEntries } = compareDictLists(filteredGoals, values);
+        const { newEntries, deletedEntries, changedEntries } = compareDictLists(filteredGoals, values.map(apiGoal));
         for (const newItem of newEntries) {
             const result = await createGoal({...newItem, competition: competitionId});
             if (result.hasOwnProperty('error')) {
@@ -234,12 +261,12 @@ export default function ActivityGoalsForm({competitionId, setModalState}) {
 
     function handleDiscard() {
         setModalState(false);
-        setValues([...filteredGoals.map(item => ({ ...item }))]);
+        setValues(filteredGoals.map(displayGoal));
     }
 
     useEffect(() => {
         if (goalsIsSuccess && values === undefined && filteredGoals) {
-            setValues([...filteredGoals.map(item => ({ ...item }))]);
+            setValues(filteredGoals.map(displayGoal));
         }
     }, [goalsIsSuccess]);
 
@@ -247,6 +274,7 @@ export default function ActivityGoalsForm({competitionId, setModalState}) {
     return (
         <Modal title="Activity Goals" landscape={false} setShowModal={setModalState} isLoading={goalsLoading || createGoalIsLoading || deleteGoalIsLoading ||updateGoalIsLoading}>
             <MultiForm fields={fields} values={values} setValues={setValues} errors={fieldErrors}/>
+            <div className="text-xs text-center text-gray-500">Distance goals and their limits are entered in miles.</div>
             <div className="text-center text-red-500 text-xs italic">{formError}</div>
             <div className="relative flex justify-between items-center">
               <DeleteButton onClick={handleDiscard} highlighted={false} label={"Discard Changes"} larger={true} />

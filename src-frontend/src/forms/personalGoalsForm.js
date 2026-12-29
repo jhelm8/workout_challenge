@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from "react";
 import {useUpdateUserMutation} from "../utils/reducers/usersSlice";
 import {Modal, SaveButton, SingleForm} from "./basicComponents";
+import {kmToMilesInput, milesToKm} from "../utils/distance";
 
 const fields = {
 
@@ -23,10 +24,11 @@ const fields = {
     },
 
     "goal_distance": {
-        "type": "number",
+        "type": "decimal",
         "required": false,
         "read_only": false,
-        "label": "Distance (km)",
+        "label": "Distance (mi)",
+        "decimal_places": 4,
         "placeholder": "Leave empty for no goal",
         "width": "max-sm:w-full w-1/3",
     },
@@ -58,7 +60,7 @@ export default function PersonalGoalsForm({user, setModalState}) {
     // load current form values
     useEffect(() => {
         if (user !== undefined) {
-            setValues({goal_active_days: user.goal_active_days, goal_workout_minutes: user.goal_workout_minutes, goal_distance: user.goal_distance});
+            setValues({goal_active_days: user.goal_active_days, goal_workout_minutes: user.goal_workout_minutes, goal_distance: kmToMilesInput(user.goal_distance)});
         }
     }, [])
 
@@ -67,6 +69,7 @@ export default function PersonalGoalsForm({user, setModalState}) {
         // update personal goals
         try {
             const cleanedValues = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === "" ? null : value])); // replace empty strings with null
+            cleanedValues.goal_distance = milesToKm(cleanedValues.goal_distance);
             const result = await updateEntry({id: 'me', ...cleanedValues}).unwrap();
             console.log('Update Personal Goals success:', result);
             setModalState(false);

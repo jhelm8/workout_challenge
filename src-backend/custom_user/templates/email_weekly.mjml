@@ -140,7 +140,7 @@
                 <table cellpadding="0" cellspacing="0" border="0" width="100%" role="presentation">
                   <tr>
                     <td style="font-size:13px;font-weight:700;color:#1F2937;">Distance</td>
-                    <td align="right" style="font-size:13px;color:#5B6875;white-space:nowrap;"><b style="color:#075985;">{{ goals.distance.recorded|floatformat:0|intcomma }}</b> / {{ goals.distance.target|intcomma }} km</td>
+                    <td align="right" style="font-size:13px;color:#5B6875;white-space:nowrap;"><b style="color:#075985;">{{ goals.distance.recorded|floatformat:2|intcomma }}</b> / {{ goals.distance.target|floatformat:2|intcomma }} mi</td>
                   </tr>
                 </table>
                 <table cellpadding="0" cellspacing="0" border="0" width="100%" role="presentation" bgcolor="#E3E8EE" style="margin-top:9px;background-color:#E3E8EE;border-radius:999px;">

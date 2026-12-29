@@ -8,6 +8,7 @@ import {AddButton, DeleteButton, Modal, SaveButton, SingleForm} from "./basicCom
 import {statsApi} from "../utils/reducers/statsSlice";
 import {feedApi} from "../utils/reducers/feedSlice";
 import {useDispatch} from "react-redux";
+import {kmToMilesInput, milesToKm} from "../utils/distance";
 
 export const workoutTypes = {
     "Steps": {"label": "Total Daily Steps", "label_short": "Steps"},
@@ -150,9 +151,9 @@ const fields = {
         "type": "decimal",
         "required": false,
         "read_only": false,
-        "label": "Distance (km)",
+        "label": "Distance (mi)",
         "max_digits": 7,
-        "decimal_places": 2,
+        "decimal_places": 4,
         "width": "max-sm:w-full w-1/2",
         "placeholder": "Only if applicable"
     }
@@ -248,7 +249,7 @@ export default function WorkoutForm({id, setModalState, scaling_distance}) {
     // load current form values
     useEffect(() => {
         if (initWorkout !== undefined) {
-            setValues({...initWorkout, start_date: initWorkout.start_datetime.substring(0, 10)});
+            setValues({...initWorkout, distance: kmToMilesInput(initWorkout.distance), start_date: initWorkout.start_datetime.substring(0, 10)});
         }
     }, [initWorkout])
 
@@ -268,6 +269,7 @@ export default function WorkoutForm({id, setModalState, scaling_distance}) {
             // save and add another
             try {
                 let tmpValues = {...values};
+                if ('distance' in tmpValues) tmpValues.distance = milesToKm(tmpValues.distance);
                 if (tmpValues.sport_type === "Steps") {
                     tmpValues.start_datetime = tmpValues.start_date + "T23:59";
                 } else {
@@ -291,6 +293,7 @@ export default function WorkoutForm({id, setModalState, scaling_distance}) {
     // form action button right
     async function handleSubmit() {
         let tmpValues = {...values};
+        if ('distance' in tmpValues) tmpValues.distance = milesToKm(tmpValues.distance);
         if (tmpValues.sport_type === "Steps") {
             tmpValues.start_datetime = tmpValues.start_date + "T23:59";
         } else {

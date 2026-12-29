@@ -87,7 +87,7 @@ const fields = {
         "read_only": true,
         "disabled": true,
         "highlight": true,
-        "label": "Equalizing Distance Factor (% for km)",
+        "label": "Equalizing Distance Factor (%)",
         "width": "max-sm:w-full w-2/3",
     },
 

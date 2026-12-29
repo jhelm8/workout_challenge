@@ -1,5 +1,6 @@
 import {useNavigate, useNavigationType, useParams, useSearchParams} from 'react-router';
 import React, {useEffect, useMemo, useState} from "react";
+import {displayGoalUnit, formatGoalValue} from "../utils/distance";
 import NavMenu from "../utils/navMenu";
 import {competitionsApi, useGetCompetitionByIdQuery} from "../utils/reducers/competitionsSlice";
 import {
@@ -698,7 +699,7 @@ function ActivityGoalsBox({user, stats, feed, competitionId, userId, isOwner}) {
                             <div className="flex flex-row justify-between items-center text-gray-500 mb-0.5">
                                 <div className="tracking-wide"><span className="font-semibold">{goal.name}</span>
                                 </div>
-                                <div>{Math.round(goal.goal).toLocaleString()} {goal.metric} <span
+                                <div>{formatGoalValue(goal.goal, goal.metric)} {displayGoalUnit(goal.metric)} <span
                                     className="text-xs">/ {goal.period}</span>
                                 </div>
                             </div>
@@ -724,36 +725,36 @@ function ActivityGoalsBox({user, stats, feed, competitionId, userId, isOwner}) {
                                 )}
                                 {(goal.min_per_workout) && (
                                     <><ArrowDownToLine
-                                        className="w-4 h-4 inline"/> {Math.round(goal.min_per_workout).toLocaleString()} </>
+                                        className="w-4 h-4 inline"/> {formatGoalValue(goal.min_per_workout, goal.metric)} </>
                                 )}
                                 {(goal.max_per_workout) && (
                                     <><ArrowUpToLine
-                                        className="w-4 h-4 inline"/> {Math.round(goal.max_per_workout).toLocaleString()} </>
+                                        className="w-4 h-4 inline"/> {formatGoalValue(goal.max_per_workout, goal.metric)} </>
                                 )}
                                 {(goal.min_per_workout || goal.max_per_workout) && (
-                                    <span className="text-xs">{goal.metric} / workout </span>
+                                    <span className="text-xs">{displayGoalUnit(goal.metric)} / workout </span>
                                 )}
                                 {(goal.min_per_day) && (
                                     <><ArrowDownToLine
-                                        className="w-4 h-4 inline"/> {Math.round(goal.min_per_day).toLocaleString()} </>
+                                        className="w-4 h-4 inline"/> {formatGoalValue(goal.min_per_day, goal.metric)} </>
                                 )}
                                 {(goal.max_per_day) && (
                                     <><ArrowUpToLine
-                                        className="w-4 h-4 inline"/> {Math.round(goal.max_per_day).toLocaleString()} </>
+                                        className="w-4 h-4 inline"/> {formatGoalValue(goal.max_per_day, goal.metric)} </>
                                 )}
                                 {(goal.min_per_day || goal.max_per_day) && (
-                                    <span className="text-xs">{goal.metric} / day </span>
+                                    <span className="text-xs">{displayGoalUnit(goal.metric)} / day </span>
                                 )}
                                 {(goal.min_per_week) && (
                                     <><ArrowDownToLine
-                                        className="w-4 h-4 inline"/> {Math.round(goal.min_per_week).toLocaleString()} </>
+                                        className="w-4 h-4 inline"/> {formatGoalValue(goal.min_per_week, goal.metric)} </>
                                 )}
                                 {(goal.max_per_week) && (
                                     <><ArrowUpToLine
-                                        className="w-4 h-4 inline"/> {Math.round(goal.max_per_week).toLocaleString()} </>
+                                        className="w-4 h-4 inline"/> {formatGoalValue(goal.max_per_week, goal.metric)} </>
                                 )}
                                 {(goal.min_per_week || goal.max_per_week) && (
-                                    <span className="text-xs">{goal.metric} / week </span>
+                                    <span className="text-xs">{displayGoalUnit(goal.metric)} / week </span>
                                 )}
 
                                 {
@@ -763,7 +764,7 @@ function ActivityGoalsBox({user, stats, feed, competitionId, userId, isOwner}) {
                                             <span className="font-semibold">Equalizing Factor: </span>
                                             {
                                                 (goal.metric === 'km') ? (
-                                                    <span className="text-xs">{Math.round(user.scaling_distance * 100 * 10) / 10}% x {Math.round(goal.goal / user.scaling_distance).toLocaleString()} {goal.metric}</span>
+                                                    <span className="text-xs">{Math.round(user.scaling_distance * 100 * 10) / 10}% x {formatGoalValue(goal.goal / user.scaling_distance, goal.metric)} {displayGoalUnit(goal.metric)}</span>
                                                 ) : (
                                                     <span className="text-xs">{Math.round(user.scaling_kcal * 100 * 100) / 100}% x {Math.round(goal.goal / user.scaling_kcal).toLocaleString()} {goal.metric}</span>
                                                 )

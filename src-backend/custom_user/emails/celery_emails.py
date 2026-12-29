@@ -1,4 +1,5 @@
 import datetime, random
+from decimal import Decimal
 from openai import OpenAI
 from django.core.cache import cache
 from django.conf import settings
@@ -328,7 +329,11 @@ def weekly_email(user_pk):
             'week_streak': week_streak,
             'goals': {
                 'active_days': None if user_obj.goal_active_days is None or user_obj.goal_active_days == '' else {'recorded': recorded_distinct_days,'target': user_obj.goal_active_days, 'percent': min(1, recorded_distinct_days / user_obj.goal_active_days) * 100},
-                'distance': None if user_obj.goal_distance is None or user_obj.goal_distance == '' else {'recorded': recorded_total_distance,'target': user_obj.goal_distance, 'percent': min(1, recorded_total_distance / user_obj.goal_distance) * 100},
+                'distance': None if not user_obj.goal_distance else {
+                    'recorded': Decimal(str(recorded_total_distance)) / Decimal('1.609344'),
+                    'target': user_obj.goal_distance / Decimal('1.609344'),
+                    'percent': min(1, recorded_total_distance / user_obj.goal_distance) * 100,
+                },
                 'minutes': None if user_obj.goal_workout_minutes is None or user_obj.goal_workout_minutes == '' else {'recorded': recorded_total_duration,'target': user_obj.goal_workout_minutes, 'percent': min(1, recorded_total_duration / user_obj.goal_workout_minutes) * 100},
             },
             'openai_quote': todays_ai_quote,

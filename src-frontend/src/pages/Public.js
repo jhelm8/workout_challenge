@@ -48,7 +48,7 @@ function BaseHome({children}) {
                             Compete with friends and co-workers <b>across devices</b> <small
                             className="hidden md:inline-block"> (Apple / Android / Garmin /
                             etc.) </small> <br className="hidden lg:inline-block"/>
-                            using the <b>metrics you want</b> to use <small className="hidden md:inline-block"> (km /
+                            using the <b>metrics you want</b> to use <small className="hidden md:inline-block"> (mi /
                             minutes / kcal / # of times /
                             etc.) </small> <br className="hidden lg:inline-block"/>
                             <b>respecting your privacy</b><small className="hidden md:inline-block"> (no data is sold or
