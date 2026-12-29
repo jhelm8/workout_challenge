@@ -13,7 +13,7 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 import os
 import datetime, pytz
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, unquote, parse_qs
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.celery import CeleryIntegration
@@ -34,8 +34,12 @@ SECRET_KEY = os.environ.get("SECRET_KEY", 'django-insecure-y4cob-qij5d!!h6^oy8bt
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 print(f'Debug modus is turned {"on" if DEBUG else "off"}')
 
-MAIN_HOST = os.environ.get("MAIN_HOST", "http://localhost")
-HOSTS = os.environ.get("HOSTS", "http://localhost,http://127.0.0.1").split(",")
+RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL")
+MAIN_HOST = os.environ.get("MAIN_HOST") or RENDER_EXTERNAL_URL or "http://localhost"
+HOSTS = os.environ.get("HOSTS", RENDER_EXTERNAL_URL or "http://localhost,http://127.0.0.1").split(",")
+if RENDER_EXTERNAL_URL and RENDER_EXTERNAL_URL.startswith("https://"):
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 CSRF_TRUSTED_ORIGINS = HOSTS
 ALLOWED_HOSTS = ['*'] if os.environ.get("ALLOW_ALL_HOSTS", "false").lower() == "true" else [urlparse(url).netloc for url in HOSTS]
 CORS_ALLOWED_ORIGINS = HOSTS
@@ -133,6 +137,23 @@ DATABASES = {
         "PORT": int(os.environ.get("POSTGRES_PORT", "5432")),
     }
 }
+
+# Render supplies its private PostgreSQL connection as a URL. Keep the existing
+# SQLite and POSTGRES_* settings available for local and Docker installations.
+if database_url := os.environ.get("DATABASE_URL"):
+    parsed_database_url = urlparse(database_url)
+    if parsed_database_url.scheme not in ("postgres", "postgresql"):
+        raise ValueError("DATABASE_URL must be a PostgreSQL URL")
+    DATABASES["default"] = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parsed_database_url.path.lstrip("/")),
+        "USER": unquote(parsed_database_url.username or ""),
+        "PASSWORD": unquote(parsed_database_url.password or ""),
+        "HOST": parsed_database_url.hostname,
+        "PORT": parsed_database_url.port or 5432,
+    }
+    if sslmode := parse_qs(parsed_database_url.query).get("sslmode"):
+        DATABASES["default"]["OPTIONS"] = {"sslmode": sslmode[0]}
 
 
 # Password validation

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: workout-challenge
+    runtime: docker
+    region: oregon
+    plan: 1c-2g
+    healthCheckPath: /healthz
+    disk:
+      name: workout-data
+      mountPath: /workout_challenge/src-backend/data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "80"
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: workout-challenge-db
+          property: connectionString
+
+databases:
+  - name: workout-challenge-db
+    region: oregon
+    plan: 0.1c-256mb
+    postgresMajorVersion: "15"
+    ipAllowList: []
