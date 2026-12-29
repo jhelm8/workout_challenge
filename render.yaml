@@ -3,7 +3,8 @@ services:
     name: workout-challenge
     runtime: docker
     region: oregon
-    plan: 1c-2g
+    plan: 0.5c-512mb
+    dockerCommand: /usr/bin/supervisord -c /workout_challenge/src-backend/supervisord.render.conf
     healthCheckPath: /healthz
     disk:
       name: workout-data
